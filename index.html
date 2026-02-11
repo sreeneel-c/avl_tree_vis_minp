@@ -1,0 +1,1503 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AVL Studio — Visualizer</title>
+  <style>
+    :root{
+      --bg:#050612;
+      --grid:rgba(255,255,255,.06);
+      --panel:rgba(255,255,255,.07);
+      --panel2:rgba(255,255,255,.10);
+      --stroke:rgba(255,255,255,.14);
+      --text:rgba(255,255,255,.92);
+      --muted:rgba(255,255,255,.66);
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --r:22px;
+
+      /* Unique palette */
+      --a:#22c55e;     /* green */
+      --a2:#60a5fa;    /* blue */
+      --a3:#f472b6;    /* pink */
+      --danger:#fb7185;
+
+      /* highlights */
+      --visited:#60a5fa;
+      --unbalanced:#fb7185;
+      --rotation:#a3e635;
+      --search:#f472b6;
+
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background:
+        radial-gradient(1100px 700px at 18% 18%, rgba(96,165,250,.22), transparent 60%),
+        radial-gradient(1000px 650px at 88% 22%, rgba(244,114,182,.18), transparent 58%),
+        radial-gradient(900px 700px at 60% 92%, rgba(34,197,94,.12), transparent 55%),
+        linear-gradient(180deg, #040512, #070a18 45%, #06081a);
+      overflow-x:hidden;
+    }
+
+    /* Subtle grid */
+    body:before{
+      content:"";
+      position:fixed; inset:0;
+      background:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 64px 64px;
+      pointer-events:none;
+      opacity:.35;
+      mask-image: radial-gradient(600px 360px at 30% 25%, black 55%, transparent 80%);
+    }
+
+    header{
+      position:sticky; top:0; z-index:10;
+      padding: 14px 16px;
+      border-bottom:1px solid var(--stroke);
+      background: rgba(0,0,0,.22);
+      backdrop-filter: blur(12px);
+    }
+    .bar{
+      max-width: 1400px;
+      margin:0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px;
+      min-width: 260px;
+    }
+    .badge{
+      width:44px; height:44px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(96,165,250,.95), rgba(244,114,182,.70));
+      box-shadow: var(--shadow);
+      display:grid; place-items:center;
+      font-weight:900;
+      letter-spacing:.6px;
+    }
+    .brand h1{ margin:0; font-size:15px; line-height:1.1; }
+    .brand p{ margin:2px 0 0 0; font-size:12px; color:var(--muted); }
+
+    .tabs{
+      display:flex; gap:8px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.05);
+      padding: 6px;
+      border-radius: 999px;
+    }
+    .tab{
+      border:none;
+      cursor:pointer;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: transparent;
+      color:var(--muted);
+      font-weight:700;
+      font-size:12px;
+      transition: .18s ease;
+    }
+    .tab.active{
+      color:var(--text);
+      background: linear-gradient(135deg, rgba(96,165,250,.22), rgba(34,197,94,.16));
+      border: 1px solid rgba(255,255,255,.12);
+    }
+
+    .chips{
+      display:flex; gap:10px; flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+      flex:1;
+    }
+    .chip{
+      font-size:12px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      white-space:nowrap;
+    }
+    .chip strong{ font-family: var(--mono); font-weight:800; }
+
+    /* Main layout */
+    .wrap{
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 14px;
+      display:grid;
+      grid-template-columns: 420px 1fr;
+      gap:14px;
+    }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.05));
+      border:1px solid var(--stroke);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    /* Left "Studio Deck" */
+    .deck{
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+    .pane{
+      display:none;
+    }
+    .pane.active{
+      display:block;
+    }
+    .pad{ padding:14px; }
+
+    .sectionTitle{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-end;
+      gap:10px;
+      margin-bottom:10px;
+    }
+    .sectionTitle h2{
+      margin:0;
+      font-size:12.5px;
+      letter-spacing:.35px;
+      color:rgba(255,255,255,.9);
+      text-transform: uppercase;
+    }
+    .sectionTitle .small{
+      color:var(--muted);
+      font-size:12px;
+    }
+
+    .field{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+      margin-bottom:10px;
+    }
+    .field label{
+      width:70px;
+      font-size:12px;
+      color:var(--muted);
+    }
+    input[type="text"]{
+      flex:1;
+      min-width: 220px;
+      padding: 12px 12px;
+      border-radius: 16px;
+      border:1px solid var(--stroke);
+      background: rgba(0,0,0,.18);
+      color:var(--text);
+      outline:none;
+    }
+    input[type="text"]:focus{
+      border-color: rgba(96,165,250,.65);
+      box-shadow: 0 0 0 3px rgba(96,165,250,.18);
+    }
+
+    .btnRow{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .btn{
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding: 12px 12px;
+      border-radius: 16px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .08s ease, background .16s ease, border-color .16s ease;
+      box-shadow: 0 12px 30px rgba(0,0,0,.28);
+      font-weight:750;
+      font-size:13px;
+    }
+    .btn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.085); }
+    .btn:active{ transform: translateY(0); }
+    .btn:disabled{ opacity:.55; cursor:not-allowed; transform:none!important; }
+
+    .btn.green{
+      border-color: rgba(34,197,94,.55);
+      background: linear-gradient(135deg, rgba(34,197,94,.28), rgba(34,197,94,.09));
+    }
+    .btn.red{
+      border-color: rgba(251,113,133,.55);
+      background: linear-gradient(135deg, rgba(251,113,133,.25), rgba(251,113,133,.08));
+    }
+    .btn.blue{
+      border-color: rgba(96,165,250,.55);
+      background: linear-gradient(135deg, rgba(96,165,250,.22), rgba(96,165,250,.08));
+    }
+    .btn.pink{
+      border-color: rgba(244,114,182,.55);
+      background: linear-gradient(135deg, rgba(244,114,182,.20), rgba(244,114,182,.07));
+    }
+    .btn.ghost{ background: transparent; }
+
+    .note{
+      margin-top:10px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      border: 1px dashed rgba(255,255,255,.18);
+      background: rgba(0,0,0,.14);
+      color: rgba(255,255,255,.86);
+      font-size:12px;
+      min-height: 44px;
+    }
+    .note.error{
+      border-color: rgba(251,113,133,.6);
+      background: rgba(251,113,133,.10);
+    }
+
+    .divider{
+      height:1px;
+      background: var(--stroke);
+      margin: 12px 0;
+    }
+
+    .control{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+      margin: 10px 0;
+    }
+    .control .k{ width:70px; color:var(--muted); font-size:12px; }
+    input[type="range"]{ flex:1; min-width: 200px; }
+
+    /* Toggle */
+    .switch{
+      position:relative;
+      width:52px; height:28px;
+      display:inline-block;
+    }
+    .switch input{ display:none; }
+    .slider{
+      position:absolute; inset:0;
+      border-radius:999px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.12);
+      cursor:pointer;
+      transition:.2s;
+    }
+    .slider:before{
+      content:"";
+      position:absolute;
+      width:22px; height:22px;
+      border-radius:999px;
+      left:3px; top:2px;
+      background: rgba(255,255,255,.92);
+      transition:.2s;
+    }
+    .switch input:checked + .slider{
+      background: rgba(34,197,94,.28);
+      border-color: rgba(34,197,94,.55);
+    }
+    .switch input:checked + .slider:before{
+      transform: translateX(23px);
+    }
+
+    /* Learn pane */
+    .learn p{ margin: 8px 0; color: rgba(255,255,255,.86); font-size:12.5px; line-height:1.5; }
+    .learn .box{
+      padding: 10px 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.04);
+      margin-top: 10px;
+    }
+    .learn ul{ margin: 8px 0 0 18px; }
+    .learn li{ margin: 6px 0; color: rgba(255,255,255,.84); }
+    .mono{ font-family: var(--mono); }
+
+    /* Right: Stage + Inspector */
+    .right{
+      display:grid;
+      grid-template-columns: 1fr 320px;
+      gap:14px;
+      align-items:stretch;
+    }
+
+    .stage{
+      position:relative;
+      min-height: 540px;
+    }
+    .stageTop{
+      padding: 14px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      border-bottom:1px solid var(--stroke);
+      background: rgba(255,255,255,.03);
+    }
+    .stageTop h2{ margin:0; font-size:13px; letter-spacing:.2px; }
+    .stageTop p{ margin:3px 0 0 0; font-size:12px; color:var(--muted); }
+
+    .legend{
+      display:flex; gap:10px;
+      flex-wrap:wrap;
+      font-size:12px;
+      color:var(--muted);
+      align-items:center;
+    }
+    .dot{
+      width:10px; height:10px; border-radius:999px;
+      border:1px solid rgba(255,255,255,.22);
+      display:inline-block; margin-right:6px;
+    }
+    .dV{ background: var(--visited); }
+    .dU{ background: var(--unbalanced); }
+    .dR{ background: var(--rotation); }
+    .dS{ background: var(--search); }
+
+    .svgBox{
+      height: 520px;
+      background: rgba(0,0,0,.14);
+      position:relative;
+    }
+    svg{ width:100%; height:100%; display:block; }
+    .empty{
+      position:absolute; inset:0;
+      display:grid; place-items:center;
+      pointer-events:none;
+      color: rgba(255,255,255,.68);
+      font-size:14px;
+    }
+
+    .timeline{
+      border-top:1px solid var(--stroke);
+      padding: 12px 14px;
+      background: rgba(255,255,255,.03);
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .timelineRow{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .timelineRow .label{
+      color:var(--muted);
+      font-size:12px;
+      width:70px;
+    }
+    .timelineRow input[type="range"]{
+      flex:1; min-width: 240px;
+    }
+    .kbd{
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.88);
+    }
+
+    .inspector .head{
+      padding: 14px;
+      border-bottom:1px solid var(--stroke);
+      background: rgba(255,255,255,.03);
+    }
+    .inspector h3{
+      margin:0;
+      font-size:12.5px;
+      letter-spacing:.25px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.9);
+    }
+    .inspector .body{
+      padding: 14px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      font-size:12.5px;
+      color: rgba(255,255,255,.86);
+    }
+    .stat{
+      padding: 10px 12px;
+      border-radius: 18px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.12);
+    }
+    .stat .k{ color:var(--muted); font-size:12px; }
+    .stat .v{ font-family: var(--mono); font-weight:800; font-size:13px; margin-top:4px; }
+
+    /* Toast (floating message) */
+    .toast{
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      max-width: min(820px, calc(100vw - 26px));
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.45);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 60px rgba(0,0,0,.55);
+      color: rgba(255,255,255,.90);
+      font-size: 12.5px;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      pointer-events:none;
+      opacity:0;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.show{
+      opacity:1;
+      transform: translateX(-50%) translateY(-2px);
+    }
+
+    /* SVG styling */
+    .edgeLine{ stroke: rgba(255,255,255,.22); stroke-width: 2.2; }
+    .nodeCircle{ filter: drop-shadow(0 16px 22px rgba(0,0,0,.45)); }
+    .nodeText{
+      fill: rgba(255,255,255,.94);
+      font-weight: 900;
+      font-size: 15px;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+    .nodeSub{
+      fill: rgba(255,255,255,.74);
+      font-size: 11px;
+      text-anchor: middle;
+    }
+    .badgeText{
+      fill: rgba(0,0,0,.78);
+      font-weight: 900;
+      font-size: 10.5px;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+    .badgeCircle{
+      stroke: rgba(255,255,255,.22);
+      stroke-width: 1;
+    }
+
+    @media (max-width: 1120px){
+      .wrap{ grid-template-columns: 1fr; }
+      .right{ grid-template-columns: 1fr; }
+      .svgBox{ height: min(64vh, 640px); }
+      .stage{ min-height: unset; }
+    }
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <div class="badge">ST</div>
+      <div>
+        <h1>AVL Studio</h1>
+        <p>Unique UI • step-by-step balancing • animated rotations</p>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Panels">
+      <button class="tab active" data-pane="ops" role="tab">Operations</button>
+      <button class="tab" data-pane="play" role="tab">Playback</button>
+      <button class="tab" data-pane="learn" role="tab">Learn</button>
+    </div>
+
+    <div class="chips">
+      <div class="chip" id="stepChip">Step <strong>0</strong> / <strong>0</strong></div>
+      <div class="chip" id="opChip">No operation</div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- LEFT -->
+  <section class="deck">
+    <div class="card">
+      <!-- Operations pane -->
+      <div class="pane active" id="pane-ops">
+        <div class="pad">
+          <div class="sectionTitle">
+            <h2>Input</h2>
+            <div class="small">Enter = Insert</div>
+          </div>
+
+          <div class="field">
+            <label for="val">Value</label>
+            <input id="val" type="text" inputmode="numeric" placeholder="e.g. 30" />
+          </div>
+
+          <div class="btnRow">
+            <button class="btn green" id="insert">Insert</button>
+            <button class="btn red" id="del">Delete</button>
+          </div>
+
+          <div class="btnRow" style="margin-top:10px;">
+            <button class="btn pink" id="search">Search</button>
+            <button class="btn ghost" id="clearSearch">Clear highlight</button>
+          </div>
+
+          <div class="note" id="err" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Playback pane -->
+      <div class="pane" id="pane-play">
+        <div class="pad">
+          <div class="sectionTitle">
+            <h2>Controls</h2>
+            <div class="small">Click log to jump</div>
+          </div>
+
+          <div class="btnRow">
+            <button class="btn blue" id="prev">◀ Previous</button>
+            <button class="btn blue" id="next">Next ▶</button>
+          </div>
+
+          <div class="btnRow" style="margin-top:10px;">
+            <button class="btn green" id="play">Play</button>
+            <button class="btn" id="pause" disabled>Pause</button>
+          </div>
+
+          <div class="btnRow" style="margin-top:10px;">
+            <button class="btn ghost" id="reset">Reset</button>
+            <button class="btn ghost" id="demo">Demo steps</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="control">
+            <div class="k">Speed</div>
+            <input id="speed" type="range" min="0.25" max="2.5" step="0.05" value="1.4"/>
+            <div class="k" id="speedTxt" style="width:auto;">1.40×</div>
+          </div>
+
+          <div class="control">
+            <div class="k">Labels</div>
+            <label class="switch" title="Toggle height/BF labels">
+              <input id="labels" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+            <div class="k" style="width:auto;">(h & BF)</div>
+          </div>
+
+          <div class="note" style="margin-top:0;">
+            Shortcuts: <span class="kbd">←</span> <span class="kbd">→</span> for prev/next, <span class="kbd">Space</span> for play/pause.
+          </div>
+        </div>
+      </div>
+
+      <!-- Learn pane -->
+      <div class="pane learn" id="pane-learn">
+        <div class="pad">
+          <div class="sectionTitle">
+            <h2>AVL basics</h2>
+            <div class="small">quick + friendly</div>
+          </div>
+
+          <p>
+            An <b>AVL tree</b> is a self-balancing Binary Search Tree.
+            Each node stores its <b>height</b>. After insert/delete we compute:
+          </p>
+          <p class="mono"><b>BF(node) = height(left) − height(right)</b></p>
+          <p>
+            Balanced means BF ∈ <b>{−1, 0, 1}</b>. If not, we rotate.
+          </p>
+
+          <div class="box">
+            <b>Rotation cheat-sheet</b>
+            <ul>
+              <li><b>LL</b> → Right rotation</li>
+              <li><b>RR</b> → Left rotation</li>
+              <li><b>LR</b> → Left on child, then Right</li>
+              <li><b>RL</b> → Right on child, then Left</li>
+            </ul>
+            <p style="margin:8px 0 0 0; color:var(--muted); font-size:12px;">
+              In the tree view: visited (blue), unbalanced (red), rotation nodes (lime), search (pink).
+            </p>
+          </div>
+
+          <div class="box">
+            <b>How to read the steps</b>
+            <ul>
+              <li>We highlight the node being checked during rebalancing.</li>
+              <li>We show its <span class="mono">height</span> and <span class="mono">BF</span> under the node.</li>
+              <li>When unbalanced, we display the rotation type and animate the motion.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log always visible at bottom of left card -->
+      <div style="border-top:1px solid var(--stroke); background: rgba(0,0,0,.10);">
+        <div class="pad" style="padding-bottom:10px;">
+          <div class="sectionTitle" style="margin-bottom:6px;">
+            <h2>Step Log</h2>
+            <div class="small">click to jump</div>
+          </div>
+          <div style="color:var(--muted); font-size:12px;">Explains each step in simple language.</div>
+        </div>
+        <div id="log" style="max-height: 310px; overflow:auto; padding: 0 14px 14px 14px;">
+          <!-- filled by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <section class="right">
+    <div class="card stage">
+      <div class="stageTop">
+        <div>
+          <h2>Tree Stage</h2>
+          <p id="status">Ready.</p>
+        </div>
+        <div class="legend">
+          <span><span class="dot dV"></span>Visited</span>
+          <span><span class="dot dU"></span>Unbalanced</span>
+          <span><span class="dot dR"></span>Rotation</span>
+          <span><span class="dot dS"></span>Search</span>
+        </div>
+      </div>
+
+      <div class="svgBox">
+        <svg id="svg" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet" aria-label="AVL tree"></svg>
+        <div class="empty" id="empty">Insert values to start 🌿</div>
+      </div>
+
+      <div class="timeline">
+        <div class="timelineRow">
+          <div class="label">Seek</div>
+          <input id="seek" type="range" min="0" max="0" step="1" value="0" />
+          <div class="kbd" id="seekTxt">0 / 0</div>
+        </div>
+        <div class="timelineRow">
+          <div class="label">Tip</div>
+          <div style="color:var(--muted); font-size:12px;">
+            Try: <span class="kbd">30</span> <span class="kbd">20</span> <span class="kbd">10</span> (LL) •
+            <span class="kbd">10</span> <span class="kbd">20</span> <span class="kbd">30</span> (RR)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card inspector">
+      <div class="head">
+        <h3>Inspector</h3>
+      </div>
+      <div class="body">
+        <div class="stat">
+          <div class="k">Focused node (visited)</div>
+          <div class="v" id="inspNode">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Height</div>
+          <div class="v" id="inspH">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Balance Factor (LH − RH)</div>
+          <div class="v" id="inspBF">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Balanced?</div>
+          <div class="v" id="inspOk">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Rotation nodes</div>
+          <div class="v" id="inspRot">—</div>
+        </div>
+
+        <div class="stat" style="border-color: rgba(255,255,255,.10); background: rgba(255,255,255,.03);">
+          <div class="k">Note</div>
+          <div style="margin-top:6px; color:rgba(255,255,255,.82); font-size:12px; line-height:1.4;">
+            This panel reads the current step’s highlights and the tree snapshot to explain what’s happening.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast">—</div>
+
+<script>
+/* ===========================================================
+   AVL + Step Recorder (same features, packaged in single file)
+   =========================================================== */
+class AVLNode{
+  constructor(v){ this.value=v; this.left=null; this.right=null; this.height=1; }
+}
+class AVLTree{
+  constructor(){ this.root=null; }
+  h(n){ return n?n.height:0; }
+  bf(n){ return n? this.h(n.left)-this.h(n.right):0; }
+  update(n){ n.height=1+Math.max(this.h(n.left),this.h(n.right)); return n; }
+
+  rotateRight(y){
+    const x=y.left, t2=x.right;
+    x.right=y; y.left=t2;
+    this.update(y); this.update(x);
+    return x;
+  }
+  rotateLeft(x){
+    const y=x.right, t2=y.left;
+    y.left=x; x.right=t2;
+    this.update(x); this.update(y);
+    return y;
+  }
+
+  serialize(node=this.root){
+    if(!node) return null;
+    return { v:node.value, h:node.height, l:this.serialize(node.left), r:this.serialize(node.right) };
+  }
+  contains(value){
+    let cur=this.root;
+    while(cur){
+      if(value===cur.value) return true;
+      cur = value<cur.value?cur.left:cur.right;
+    }
+    return false;
+  }
+
+  step({tree, visited=[], unbalanced=[], rotation=[], search=[], message="", meta={}}){
+    return { tree, highlights:{visited, unbalanced, rotation, search}, message, meta };
+  }
+
+  genInsert(value){
+    const steps=[], meta={op:"insert", value};
+    if(this.contains(value)){
+      steps.push(this.step({tree:this.serialize(), message:`Duplicate policy: ${value} already exists. No changes made.`, meta}));
+      return steps;
+    }
+    steps.push(this.step({tree:this.serialize(), message:`Insert ${value}: BST insert, then rebalance on unwind.`, meta}));
+    this.root = this._insert(this.root, value, steps, meta);
+    steps.push(this.step({tree:this.serialize(), message:`Insertion complete. Tree is AVL-balanced.`, meta}));
+    return steps;
+  }
+
+  genDelete(value){
+    const steps=[], meta={op:"delete", value};
+    if(!this.contains(value)){
+      steps.push(this.step({tree:this.serialize(), message:`${value} not found. No changes made.`, meta}));
+      return steps;
+    }
+    steps.push(this.step({tree:this.serialize(), message:`Delete ${value}: BST delete, then rebalance on unwind.`, meta}));
+    this.root = this._delete(this.root, value, steps, meta);
+    steps.push(this.step({tree:this.serialize(), message:`Deletion complete. Tree is AVL-balanced.`, meta}));
+    return steps;
+  }
+
+  genSearch(value){
+    const steps=[], meta={op:"search", value};
+    steps.push(this.step({tree:this.serialize(), message:`Searching for ${value}: highlighting visited nodes.`, meta}));
+    let cur=this.root;
+    while(cur){
+      steps.push(this.step({tree:this.serialize(), visited:[cur.value], message:`Visited ${cur.value}.`, meta}));
+      if(value===cur.value){
+        steps.push(this.step({tree:this.serialize(), visited:[cur.value], search:[cur.value], message:`Found ${value}!`, meta}));
+        return steps;
+      }
+      cur = value<cur.value?cur.left:cur.right;
+    }
+    steps.push(this.step({tree:this.serialize(), message:`${value} is not in the tree.`, meta}));
+    return steps;
+  }
+
+  _insert(node, value, steps, meta){
+    if(!node){
+      steps.push(this.step({tree:this.serialize(), message:`Creating leaf ${value}… it appears when linked to parent.`, meta}));
+      return new AVLNode(value);
+    }
+
+    steps.push(this.step({
+      tree:this.serialize(),
+      visited:[node.value],
+      message:`BST: at ${node.value}, go ${value<node.value?"left":"right"}.`,
+      meta
+    }));
+
+    if(value<node.value) node.left = this._insert(node.left, value, steps, meta);
+    else node.right = this._insert(node.right, value, steps, meta);
+
+    node=this.update(node);
+    steps.push(this.step({tree:this.serialize(), visited:[node.value], message:this._checkMsg(node), meta}));
+
+    const b=this.bf(node);
+    if(b>1||b<-1){
+      const {type, nodes, msg} = this._caseInsert(node, value);
+      steps.push(this.step({tree:this.serialize(), visited:[node.value], unbalanced:[node.value], rotation:nodes, message:msg, meta}));
+      node = this._applyRotation(node, type, steps, meta);
+      steps.push(this.step({tree:this.serialize(), rotation:nodes, message:`After ${type} rotation, subtree balanced again.`, meta}));
+    }
+    return node;
+  }
+
+  _delete(node, value, steps, meta){
+    if(!node) return node;
+
+    steps.push(this.step({tree:this.serialize(), visited:[node.value], message:`BST delete: at ${node.value}.`, meta}));
+
+    if(value<node.value){
+      node.left = this._delete(node.left, value, steps, meta);
+    } else if(value>node.value){
+      node.right = this._delete(node.right, value, steps, meta);
+    } else {
+      steps.push(this.step({tree:this.serialize(), visited:[node.value], message:`Found ${value}. Deleting…`, meta}));
+
+      if(!node.left || !node.right){
+        const child = node.left ? node.left : node.right;
+        if(!child){
+          steps.push(this.step({tree:this.serialize(), message:`${value} was a leaf. Remove it.`, meta}));
+          node = null;
+        } else {
+          steps.push(this.step({tree:this.serialize(), message:`${value} had one child. Replace with ${child.value}.`, meta}));
+          node = child;
+        }
+      } else {
+        const succ = this._min(node.right);
+        steps.push(this.step({tree:this.serialize(), visited:[node.value, succ.value], message:`${value} has 2 children. Use successor ${succ.value}.`, meta}));
+        node.value = succ.value;
+        node.right = this._delete(node.right, succ.value, steps, meta);
+      }
+    }
+
+    if(!node) return node;
+
+    node=this.update(node);
+    steps.push(this.step({tree:this.serialize(), visited:[node.value], message:this._checkMsg(node), meta}));
+
+    const b=this.bf(node);
+    if(b>1||b<-1){
+      const type = this._caseDelete(node);
+      const nodes = this._rotNodes(node, type);
+      steps.push(this.step({tree:this.serialize(), visited:[node.value], unbalanced:[node.value], rotation:nodes, message:`Unbalanced at ${node.value} (BF=${b}). Performing ${type} rotation…`, meta}));
+      node = this._applyRotation(node, type, steps, meta);
+      steps.push(this.step({tree:this.serialize(), rotation:nodes, message:`After ${type} rotation, subtree balanced again.`, meta}));
+    }
+    return node;
+  }
+
+  _min(n){ while(n.left) n=n.left; return n; }
+
+  _checkMsg(node){
+    const bf=this.bf(node);
+    const ok=(bf>=-1&&bf<=1);
+    return `Check ${node.value}: height=${node.height}, BF=${bf} → ${ok?"balanced ✅":"unbalanced ⚠️"}`;
+  }
+
+  _caseInsert(node, inserted){
+    const b=this.bf(node);
+    if(b>1 && inserted < node.left.value){
+      return {type:"LL", nodes:[node.value, node.left.value], msg:`Unbalanced at ${node.value} (BF=${b}). LL → Right rotation.`};
+    }
+    if(b<-1 && inserted > node.right.value){
+      return {type:"RR", nodes:[node.value, node.right.value], msg:`Unbalanced at ${node.value} (BF=${b}). RR → Left rotation.`};
+    }
+    if(b>1 && inserted > node.left.value){
+      return {type:"LR", nodes:[node.value, node.left.value, node.left?.right?.value].filter(Boolean), msg:`Unbalanced at ${node.value} (BF=${b}). LR → Left on child, then Right.`};
+    }
+    if(b<-1 && inserted < node.right.value){
+      return {type:"RL", nodes:[node.value, node.right.value, node.right?.left?.value].filter(Boolean), msg:`Unbalanced at ${node.value} (BF=${b}). RL → Right on child, then Left.`};
+    }
+    return {type:"?", nodes:[node.value], msg:`Unbalanced at ${node.value}.`};
+  }
+
+  _caseDelete(node){
+    const b=this.bf(node);
+    if(b>1){
+      const cb=this.bf(node.left);
+      return cb>=0 ? "LL" : "LR";
+    }
+    if(b<-1){
+      const cb=this.bf(node.right);
+      return cb<=0 ? "RR" : "RL";
+    }
+    return "?";
+  }
+
+  _rotNodes(node,type){
+    if(type==="LL") return [node.value, node.left?.value].filter(Boolean);
+    if(type==="RR") return [node.value, node.right?.value].filter(Boolean);
+    if(type==="LR") return [node.value, node.left?.value, node.left?.right?.value].filter(Boolean);
+    if(type==="RL") return [node.value, node.right?.value, node.right?.left?.value].filter(Boolean);
+    return [node.value];
+  }
+
+  _applyRotation(node,type,steps,meta){
+    const nodes=this._rotNodes(node,type);
+    steps.push(this.step({tree:this.serialize(), rotation:nodes, message:`Animating ${type} rotation…`, meta}));
+
+    if(type==="LL"){ node=this.rotateRight(node); }
+    else if(type==="RR"){ node=this.rotateLeft(node); }
+    else if(type==="LR"){ node.left=this.rotateLeft(node.left); node=this.rotateRight(node); }
+    else if(type==="RL"){ node.right=this.rotateRight(node.right); node=this.rotateLeft(node); }
+
+    steps.push(this.step({tree:this.serialize(), rotation:nodes, message:`Rotation finished. Heights updated.`, meta}));
+    return node;
+  }
+}
+
+/* ===========================================================
+   SVG Renderer (smooth transitions)
+   =========================================================== */
+const SVG_NS="http://www.w3.org/2000/svg";
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const svgEl=(name,attrs={})=>{
+  const e=document.createElementNS(SVG_NS,name);
+  for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,String(v));
+  return e;
+};
+
+class Renderer{
+  constructor(svg){
+    this.svg=svg;
+    this.duration=520;
+    this.showLabels=true;
+    this.currentPos=new Map();
+    this.viewW=1000;
+    this.viewH=520;
+    this.nodeR=22;
+    this._raf=null;
+  }
+  setSpeed(mult){ this.duration = clamp(520/mult,160,1400); }
+  setLabels(on){ this.showLabels=on; }
+  clear(){ this.svg.innerHTML=""; this.currentPos.clear(); }
+
+  render(step){
+    const tree = step?.tree ?? null;
+    const highlights = step?.highlights ?? {visited:[],unbalanced:[],rotation:[],search:[]};
+    if(!tree){ this.clear(); return; }
+    const layout=this.layout(tree);
+    this.tween(layout, highlights);
+  }
+
+  layout(tree){
+    const depth=new Map();
+    const setDepth=(n,d)=>{
+      if(!n) return;
+      depth.set(n.v,d);
+      setDepth(n.l,d+1);
+      setDepth(n.r,d+1);
+    };
+    setDepth(tree,0);
+
+    const edges=[], nodes=[];
+    let idx=0;
+    const inorder=(n)=>{
+      if(!n) return;
+      inorder(n.l);
+      nodes.push({v:n.v, h:n.h, d:depth.get(n.v)||0, slot:idx++});
+      if(n.l) edges.push([n.v,n.l.v]);
+      if(n.r) edges.push([n.v,n.r.v]);
+      inorder(n.r);
+    };
+    inorder(tree);
+
+    const count=nodes.length;
+    const maxD=nodes.reduce((m,x)=>Math.max(m,x.d),0);
+
+    const padX=70, padTop=70, padBottom=60;
+    const usableW=this.viewW-padX*2;
+    const stepX = count>1 ? usableW/(count-1) : 0;
+    const usableH=this.viewH-padTop-padBottom;
+    const levelGap = maxD>0 ? Math.min(92, usableH/maxD) : 0;
+
+    const pos=new Map();
+    for(const n of nodes){
+      pos.set(n.v, {x: padX+n.slot*stepX, y: padTop+n.d*levelGap});
+    }
+
+    const heightMap=new Map();
+    const childMap=new Map();
+    const walk=(n)=>{
+      if(!n) return;
+      heightMap.set(n.v,n.h);
+      childMap.set(n.v,{l:n.l?.v??null, r:n.r?.v??null});
+      walk(n.l); walk(n.r);
+    };
+    walk(tree);
+
+    const bfMap=new Map();
+    for(const [v,ch] of childMap.entries()){
+      const lh=ch.l?(heightMap.get(ch.l)||0):0;
+      const rh=ch.r?(heightMap.get(ch.r)||0):0;
+      bfMap.set(v, lh-rh);
+    }
+
+    return {pos, edges, bfMap, heightMap};
+  }
+
+  tween(layout, highlights){
+    if(this._raf) cancelAnimationFrame(this._raf);
+    const start=performance.now();
+    const duration=this.duration;
+
+    for(const [v,tp] of layout.pos.entries()){
+      if(!this.currentPos.has(v)){
+        this.currentPos.set(v,{x:tp.x,y:Math.max(26,tp.y-55)});
+      }
+    }
+    const from=new Map(this.currentPos);
+    const to=layout.pos;
+
+    const ease=(t)=> t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+
+    const tick=(now)=>{
+      const t=clamp((now-start)/duration,0,1);
+      const e=ease(t);
+
+      const interp=new Map();
+      for(const [v,tp] of to.entries()){
+        const fp=from.get(v)||tp;
+        interp.set(v,{x:fp.x+(tp.x-fp.x)*e, y:fp.y+(tp.y-fp.y)*e});
+      }
+
+      this.draw(layout, interp, highlights);
+
+      if(t<1) this._raf=requestAnimationFrame(tick);
+      else this.currentPos=new Map(to);
+    };
+
+    this._raf=requestAnimationFrame(tick);
+  }
+
+  draw(layout, positions, highlights){
+    const visited=new Set(highlights.visited||[]);
+    const unbalanced=new Set(highlights.unbalanced||[]);
+    const rotation=new Set(highlights.rotation||[]);
+    const search=new Set(highlights.search||[]);
+
+    this.svg.innerHTML="";
+
+    // edges
+    for(const [a,b] of layout.edges){
+      const pa=positions.get(a), pb=positions.get(b);
+      if(!pa||!pb) continue;
+      const line=svgEl("line",{x1:pa.x,y1:pa.y,x2:pb.x,y2:pb.y,class:"edgeLine"});
+      if(rotation.has(a)||rotation.has(b)){
+        line.setAttribute("stroke","rgba(163,230,53,.55)");
+        line.setAttribute("stroke-width","2.8");
+      }
+      this.svg.appendChild(line);
+    }
+
+    // nodes
+    for(const v of layout.pos.keys()){
+      const p=positions.get(v);
+      if(!p) continue;
+
+      let fill="rgba(255,255,255,.08)";
+      let stroke="rgba(255,255,255,.18)";
+      let sw=2;
+
+      if(visited.has(v)){ fill="rgba(96,165,250,.20)"; stroke="rgba(96,165,250,.95)"; sw=3.2; }
+      if(rotation.has(v)){ fill="rgba(163,230,53,.18)"; stroke="rgba(163,230,53,.95)"; sw=3.2; }
+      if(search.has(v)){ fill="rgba(244,114,182,.20)"; stroke="rgba(244,114,182,.95)"; sw=3.2; }
+      if(unbalanced.has(v)){ fill="rgba(251,113,133,.20)"; stroke="rgba(251,113,133,.95)"; sw=3.6; }
+
+      const g=svgEl("g",{"data-v":v});
+      const c=svgEl("circle",{cx:p.x,cy:p.y,r:this.nodeR,fill,stroke,"stroke-width":sw,class:"nodeCircle"});
+      const t=svgEl("text",{x:p.x,y:p.y+1,class:"nodeText"});
+      t.textContent=String(v);
+      g.appendChild(c); g.appendChild(t);
+
+      if(this.showLabels){
+        const bf=layout.bfMap.get(v) ?? 0;
+        const h=layout.heightMap.get(v) ?? 0;
+
+        const sub=svgEl("text",{x:p.x,y:p.y+33,class:"nodeSub"});
+        sub.textContent=`h=${h}  BF=${bf}`;
+        g.appendChild(sub);
+
+        const ok=(bf>=-1&&bf<=1);
+        const bc=svgEl("circle",{cx:p.x+20,cy:p.y-18,r:9,class:"badgeCircle",fill: ok ? "rgba(34,197,94,.92)" : "rgba(251,113,133,.95)"});
+        const bt=svgEl("text",{x:p.x+20,y:p.y-17,class:"badgeText"});
+        bt.textContent= ok ? "✓" : "!";
+        g.appendChild(bc); g.appendChild(bt);
+      }
+
+      this.svg.appendChild(g);
+    }
+  }
+}
+
+/* ===========================================================
+   UI / Playback / Timeline / Inspector
+   =========================================================== */
+const $=(id)=>document.getElementById(id);
+const tree=new AVLTree();
+const renderer=new Renderer($("svg"));
+
+const tabs=[...document.querySelectorAll(".tab")];
+const panes={
+  ops:$("pane-ops"),
+  play:$("pane-play"),
+  learn:$("pane-learn")
+};
+
+tabs.forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    tabs.forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    Object.values(panes).forEach(p=>p.classList.remove("active"));
+    panes[btn.dataset.pane].classList.add("active");
+  });
+});
+
+const val=$("val");
+const insertBtn=$("insert");
+const delBtn=$("del");
+const searchBtn=$("search");
+const clearSearchBtn=$("clearSearch");
+
+const prevBtn=$("prev");
+const nextBtn=$("next");
+const playBtn=$("play");
+const pauseBtn=$("pause");
+const resetBtn=$("reset");
+const demoBtn=$("demo");
+
+const speed=$("speed");
+const speedTxt=$("speedTxt");
+const labels=$("labels");
+
+const stepChip=$("stepChip");
+const opChip=$("opChip");
+const err=$("err");
+const log=$("log");
+const status=$("status");
+const empty=$("empty");
+
+const seek=$("seek");
+const seekTxt=$("seekTxt");
+
+const toast=$("toast");
+
+// inspector
+const inspNode=$("inspNode");
+const inspH=$("inspH");
+const inspBF=$("inspBF");
+const inspOk=$("inspOk");
+const inspRot=$("inspRot");
+
+let timeline=[];
+let idx=-1;
+let pinnedSearchValue=null;
+
+let playing=false;
+let timer=null;
+
+function setErr(text="", isError=false){
+  err.textContent=text;
+  err.classList.toggle("error", !!isError);
+}
+
+function showToast(text){
+  toast.textContent=text || "—";
+  toast.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t=setTimeout(()=>toast.classList.remove("show"), 900);
+}
+
+function parseVal(){
+  const raw=val.value.trim();
+  if(!raw) return {ok:false, err:"Type a number first."};
+  if(!/^-?\d+$/.test(raw)) return {ok:false, err:"Integers only (e.g. -5, 0, 42)."};
+  const n=Number(raw);
+  if(!Number.isSafeInteger(n)) return {ok:false, err:"Number too large. Try a smaller integer."};
+  return {ok:true, value:n};
+}
+
+function escapeHtml(s){
+  return String(s)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+function stop(){
+  playing=false;
+  playBtn.disabled=false;
+  pauseBtn.disabled=true;
+  if(timer) clearInterval(timer);
+  timer=null;
+}
+
+function start(){
+  if(!timeline.length) return;
+  if(idx>=timeline.length-1) idx=0;
+
+  playing=true;
+  playBtn.disabled=true;
+  pauseBtn.disabled=false;
+
+  const base=720;
+  const mult=Number(speed.value);
+  const interval=Math.max(170, base/mult);
+
+  if(timer) clearInterval(timer);
+  timer=setInterval(()=>{
+    if(idx<timeline.length-1){
+      idx++;
+      render();
+    } else stop();
+  }, interval);
+}
+
+function firstDifferentTreeIndex(steps){
+  if(!steps.length) return -1;
+  const base=JSON.stringify(steps[0].tree);
+  for(let i=1;i<steps.length;i++){
+    if(JSON.stringify(steps[i].tree)!==base) return i;
+  }
+  return 0;
+}
+
+function loadSteps(steps){
+  stop();
+  timeline=steps||[];
+  idx = timeline.length ? firstDifferentTreeIndex(timeline) : -1;
+  render();
+}
+
+function updateChips(){
+  const total=timeline.length;
+  const cur=total? idx+1 : 0;
+  stepChip.innerHTML = `Step <strong>${cur}</strong> / <strong>${total}</strong>`;
+
+  const step=timeline[idx];
+  const op=step?.meta?.op;
+  const v=step?.meta?.value;
+  let label="No operation";
+  if(op==="insert") label=`Insert ${v}`;
+  if(op==="delete") label=`Delete ${v}`;
+  if(op==="search") label=`Search ${v}`;
+  opChip.textContent=label;
+
+  prevBtn.disabled=idx<=0;
+  nextBtn.disabled=idx>=timeline.length-1;
+  resetBtn.disabled=!timeline.length;
+
+  seek.max = Math.max(0, total-1);
+  seek.value = Math.max(0, idx);
+  seek.disabled = total<=1;
+  seekTxt.textContent = `${cur} / ${total}`;
+}
+
+function paintLog(){
+  log.innerHTML="";
+  for(let i=0;i<timeline.length;i++){
+    const s=timeline[i];
+    const div=document.createElement("div");
+    div.className="note" + (i===idx ? " error" : "");
+    // not "error", but a different tint; we reuse the look
+    div.classList.remove("error");
+    div.style.cursor="pointer";
+    div.style.marginTop="10px";
+    div.style.borderStyle="solid";
+    div.style.borderColor = i===idx ? "rgba(96,165,250,.55)" : "rgba(255,255,255,.14)";
+    div.style.background = i===idx ? "rgba(96,165,250,.10)" : "rgba(0,0,0,.10)";
+    div.innerHTML = `<b style="font-family:var(--mono);">${i+1}.</b> ${escapeHtml(s.message||"—")}`;
+    div.addEventListener("click", ()=>{
+      stop();
+      idx=i;
+      render();
+    });
+    log.appendChild(div);
+  }
+  const active = [...log.children].find((_,i)=>i===idx);
+  if(active) active.scrollIntoView({block:"nearest"});
+}
+
+function findNodeInSerialized(tree, target){
+  if(!tree) return null;
+  if(tree.v===target) return tree;
+  return findNodeInSerialized(tree.l, target) || findNodeInSerialized(tree.r, target);
+}
+
+function computeBFForNode(serialNode){
+  if(!serialNode) return {bf:0, lh:0, rh:0};
+  const lh = serialNode.l ? (serialNode.l.h ?? 0) : 0;
+  const rh = serialNode.r ? (serialNode.r.h ?? 0) : 0;
+  return {bf: lh-rh, lh, rh};
+}
+
+function updateInspector(step){
+  if(!step){
+    inspNode.textContent="—";
+    inspH.textContent="—";
+    inspBF.textContent="—";
+    inspOk.textContent="—";
+    inspRot.textContent="—";
+    return;
+  }
+  const visited = step.highlights?.visited || [];
+  const focus = visited.length ? visited[visited.length-1] : null;
+
+  if(!focus){
+    inspNode.textContent="—";
+    inspH.textContent="—";
+    inspBF.textContent="—";
+    inspOk.textContent="—";
+  } else {
+    inspNode.textContent = String(focus);
+    const n = findNodeInSerialized(step.tree, focus);
+    const h = n?.h ?? "—";
+    const {bf} = computeBFForNode(n);
+    inspH.textContent = String(h);
+    inspBF.textContent = String(bf);
+    inspOk.textContent = (bf>=-1 && bf<=1) ? "Yes ✅" : "No ⚠️";
+  }
+
+  const rot = step.highlights?.rotation || [];
+  inspRot.textContent = rot.length ? rot.join(", ") : "—";
+}
+
+function render(){
+  if(!timeline.length || idx<0){
+    renderer.render({tree:null, highlights:{}});
+    empty.style.display="grid";
+    status.textContent="Ready.";
+    setErr("");
+    log.innerHTML="";
+    updateInspector(null);
+    updateChips();
+    return;
+  }
+
+  empty.style.display="none";
+
+  const step = structuredClone(timeline[idx]);
+  if(pinnedSearchValue != null){
+    step.highlights.search = Array.from(new Set([...(step.highlights.search||[]), pinnedSearchValue]));
+  }
+
+  renderer.render(step);
+  status.textContent = step.message || "—";
+  showToast(step.message || "—");
+  paintLog();
+  updateInspector(step);
+  updateChips();
+}
+
+/* Buttons */
+insertBtn.addEventListener("click", ()=>{
+  setErr("");
+  const p=parseVal();
+  if(!p.ok) return setErr(p.err,true);
+  pinnedSearchValue=null;
+  loadSteps(tree.genInsert(p.value));
+});
+
+delBtn.addEventListener("click", ()=>{
+  setErr("");
+  const p=parseVal();
+  if(!p.ok) return setErr(p.err,true);
+  pinnedSearchValue=null;
+  loadSteps(tree.genDelete(p.value));
+});
+
+searchBtn.addEventListener("click", ()=>{
+  setErr("");
+  const p=parseVal();
+  if(!p.ok) return setErr(p.err,true);
+  loadSteps(tree.genSearch(p.value));
+  pinnedSearchValue = tree.contains(p.value) ? p.value : null;
+});
+
+clearSearchBtn.addEventListener("click", ()=>{
+  pinnedSearchValue=null;
+  render();
+});
+
+prevBtn.addEventListener("click", ()=>{ stop(); if(idx>0){ idx--; render(); }});
+nextBtn.addEventListener("click", ()=>{ stop(); if(idx<timeline.length-1){ idx++; render(); }});
+playBtn.addEventListener("click", start);
+pauseBtn.addEventListener("click", stop);
+
+resetBtn.addEventListener("click", ()=>{
+  stop();
+  timeline=[];
+  idx=-1;
+  pinnedSearchValue=null;
+  render();
+});
+
+demoBtn.addEventListener("click", ()=>{
+  // A quick demo sequence (doesn't auto-play by default)
+  setErr("");
+  pinnedSearchValue=null;
+  const seq=[30,20,10,25,28,27];
+  // Build steps for last operation only, but tree evolves.
+  // We'll show steps of inserting the last number, after preparing tree quickly.
+  // For simplicity, we reset and insert a sequence, then show a final insertion's steps.
+  stop();
+  tree.root=null;
+  for(let i=0;i<seq.length-1;i++){
+    tree.genInsert(seq[i]); // build silently
+  }
+  loadSteps(tree.genInsert(seq[seq.length-1]));
+  showToast("Demo loaded: watch for rotations.");
+});
+
+speed.addEventListener("input", ()=>{
+  const mult=Number(speed.value);
+  speedTxt.textContent = `${mult.toFixed(2)}×`;
+  renderer.setSpeed(mult);
+  if(playing) start();
+});
+
+labels.addEventListener("change", ()=>{
+  renderer.setLabels(labels.checked);
+  render();
+});
+
+/* Seek bar */
+seek.addEventListener("input", ()=>{
+  stop();
+  idx = Number(seek.value);
+  render();
+});
+
+/* Keyboard shortcuts */
+window.addEventListener("keydown", (e)=>{
+  if(e.target && (e.target.tagName==="INPUT" || e.target.tagName==="TEXTAREA")) return;
+
+  if(e.key==="ArrowLeft"){ e.preventDefault(); prevBtn.click(); }
+  if(e.key==="ArrowRight"){ e.preventDefault(); nextBtn.click(); }
+  if(e.code==="Space"){
+    e.preventDefault();
+    if(playing) stop(); else start();
+  }
+});
+
+val.addEventListener("keydown",(e)=>{
+  if(e.key==="Enter") insertBtn.click();
+});
+
+/* init */
+renderer.setSpeed(Number(speed.value));
+speedTxt.textContent = `${Number(speed.value).toFixed(2)}×`;
+render();
+</script>
+</body>
+</html>
